@@ -47,7 +47,7 @@ jobs:
             echo "FTP_SERVER must contain only the FTP hostname."
             exit 1
           fi
-          target="$(curl --fail --silent --show-error --ssl-reqd --connect-timeout 20 --max-time 60 --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER:21/deploy-target.txt")"
+          target="$(curl --fail --silent --show-error --connect-timeout 20 --max-time 60 --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER:21/deploy-target.txt")"
           if [[ "$target" != "pivland-report-testnew-v2" ]]; then
             echo "FTP target is not confirmed as the testnew directory. Nothing uploaded."
             exit 1
@@ -58,7 +58,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
+          protocol: ftp
           port: 21
           local-dir: ./site/
           server-dir: /
