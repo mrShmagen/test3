@@ -60,7 +60,7 @@ function ops_expiry_save(PDO $db,array $u):void{
 }
 function ops_expiry_delete(PDO $db,array $u):void{$id=ops_int('id',1);ops_tx($db,function()use($db,$u,$id){$r=q($db,'SELECT * FROM expired_products WHERE id=? FOR UPDATE',[$id])->fetch();if(!$r)throw new DomainException('Товар не найден.');ops_store($db,$u,$r['store']);ops_expiry_log($db,$u,$id,'delete',$r,null);q($db,'DELETE FROM expired_products WHERE id=?',[$id]);});}
 function ops_pet_save(PDO $db,array $u):void{
-    $store=post_string('store');ops_store($db,$u,$store);$id=(int)post_string('id');$sizes=[ops_int('size_05'),ops_int('size_1'),ops_int('size_15')];if(array_sum($sizes)===0)throw new DomainException('Укажите хотя бы одну бутылку.');
+    $store=post_string('store');ops_store($db,$u,$store);$id=(int)post_string('id');$sizes=[ops_int('size_05'),ops_int('size_1'),ops_int('size_15')];if(array_sum($sizes)===0)throw new DomainException('Укажите хотя бы одну упаковку.');if(max($sizes)>10)throw new DomainException('Максимум 10 упаковок каждого объёма.');
     ops_tx($db,function()use($db,$u,$store,$id,$sizes){
         ops_lock_store($db,$store);
         $old=$id?q($db,'SELECT * FROM pet_orders WHERE id=? FOR UPDATE',[$id])->fetch():q($db,"SELECT * FROM pet_orders WHERE store=? AND status='pending' ORDER BY id DESC LIMIT 1 FOR UPDATE",[$store])->fetch();

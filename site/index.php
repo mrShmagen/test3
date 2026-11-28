@@ -76,7 +76,7 @@ if($user&&in_array($page,['analytics','report_errors','incassations','lateness']
 $flash=take_flash();$photos=$user?profile_photo_ids($db):[];
 $nav=['home'=>'Дашборд'];if($user){$nav['reports']='Ежедневный отчёт';$nav['bonus']='Премия';$nav['expiry']='Сроки годности';$nav['pet']='Заказы ПЭТ';if(finance_manager($user)){$nav['analytics']='Аналитика';$nav['lateness']='Опоздания';$nav['report_errors']='Ошибки отчётов';$nav['incassations']='Инкассации';}}if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='admin')$nav['stores']='Магазины';if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
 ?><!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=8"><script defer src="assets/site.js?v=7"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=9"><script defer src="assets/site.js?v=7"></script></head>
 <body <?php if($user):?>data-auth="1"<?php endif;?>>
 <?php if(!$user):?>
 <main class="login-layout"><div class="login-card panel"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="eyebrow">Внутренний портал</div><h1>Добро пожаловать</h1><p class="muted">Войдите под своей учётной записью.</p>
