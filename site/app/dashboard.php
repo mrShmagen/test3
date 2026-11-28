@@ -9,6 +9,7 @@ function dashboard_stats(PDO $db,int $id,string $month):array{
  $rev=(int)$r['revenue'];$target=1000000;$rating=null;$planned=null;
  $table=(int)q($db,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='employee_dashboard_data'")->fetchColumn();
  if($table){$d=q($db,'SELECT sales_target,rating,total_working_days FROM employee_dashboard_data WHERE employee_id=? AND month=? AND year=?',[$id,(int)substr($month,5,2),(int)substr($month,0,4)])->fetch();if($d){$target=max(0,(float)$d['sales_target']);$rating=$d['rating'];$planned=(int)$d['total_working_days'];}}
+ if(profile_table($db,'v2_sales_plans')){$plan=q($db,'SELECT sales_target,working_days,rating FROM v2_sales_plans WHERE employee_id=? AND plan_month=?',[$id,$start])->fetch();if($plan){$target=(int)$plan['sales_target'];$rating=$plan['rating'];$planned=$plan['working_days']===null?null:(int)$plan['working_days'];}}
  return ['revenue'=>$rev,'previous'=>$previous,'change'=>$previous>0?round(($rev-$previous)/$previous*100,1):null,'reports'=>(int)$r['reports'],'days'=>(int)$r['days'],'rank'=>$rank,'total'=>count($ranking),'top'=>$top,'target'=>$target,'rating'=>$rating,'planned'=>$planned];
 }
 function dashboard_store_latest(PDO $db):array{

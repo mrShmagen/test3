@@ -38,3 +38,5 @@ if(expiryBatch){
  expiryBatch.querySelector('[data-add-expiry]').addEventListener('click',()=>{if(container.children.length>=50)return;const row=template.cloneNode(true);container.append(row);renumber();row.querySelector('input').focus();});
  container.addEventListener('click',e=>{const b=e.target.closest('[data-remove-expiry]');if(b&&container.children.length>1){b.closest('[data-expiry-row]').remove();renumber();}});renumber();
 }
+
+const mobileMenu=document.querySelector('#mobile-menu');const mobileMore=document.querySelector('[data-mobile-more]');if(mobileMenu&&mobileMore){mobileMore.addEventListener('click',()=>{mobileMenu.showModal();mobileMore.setAttribute('aria-expanded','true');});mobileMenu.querySelector('[data-mobile-close]').addEventListener('click',()=>mobileMenu.close());mobileMenu.addEventListener('close',()=>mobileMore.setAttribute('aria-expanded','false'));mobileMenu.addEventListener('click',e=>{if(e.target===mobileMenu){const r=mobileMenu.getBoundingClientRect();if(e.clientY<r.top)mobileMenu.close();}});}
