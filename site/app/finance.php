@@ -32,7 +32,7 @@ function finance_amount(string $key):int{
 function report_can_edit(array $u,array $r,array $stores):bool{
     return finance_allowed($stores,(int)$r['store'])&&(finance_manager($u)||((int)$r['employee_id']===(int)$u['id']&&$r['report_date']===local_day()));
 }
-function report_read(PDO $db,int $id):?array{return q($db,'SELECT r.*,s.name AS store_name,COALESCE(e.first_name,'') AS first_name,COALESCE(e.last_name,CONCAT('Сотрудник №',r.employee_id)) AS last_name FROM reportsnew r JOIN stores s ON CAST(s.id AS CHAR)=CAST(r.store AS CHAR) LEFT JOIN employees e ON e.id=r.employee_id WHERE r.id=?',[$id])->fetch()?:null;}
+function report_read(PDO $db,int $id):?array{return q($db,'SELECT r.*,s.name AS store_name,COALESCE(e.first_name,\'\') AS first_name,COALESCE(e.last_name,CONCAT(\'Сотрудник №\',r.employee_id)) AS last_name FROM reportsnew r JOIN stores s ON s.id=r.store LEFT JOIN employees e ON e.id=r.employee_id WHERE r.id=?',[$id])->fetch()?:null;}
 function report_save(PDO $db,array $u):?array{
     $id=(int)post_string('id');$manager=finance_manager($u);$stores=finance_stores($db,$u);
     $d=['store'=>(int)post_string('store'),'report_date'=>post_string('report_date'),'employee_id'=>$manager?(int)post_string('employee_id'):(int)$u['id']];
@@ -58,7 +58,7 @@ function report_save(PDO $db,array $u):?array{
         if(!$emp||(!$emp['is_active']&&(!$old||(int)$old['employee_id']!==$d['employee_id'])))throw new DomainException('Сотрудник недоступен.');
         if(!$manager&&!in_array($store['name'],[$emp['store'],$emp['additional_store'],$emp['additional_store_2']],true))throw new DomainException('Магазин не назначен сотруднику.');
         if($manager&&(!$old||(int)$old['employee_id']!==$d['employee_id'])&&$emp['role']==='employee'&&!in_array($store['name'],[$emp['store'],$emp['additional_store'],$emp['additional_store_2']],true))throw new DomainException('Выбранному продавцу не назначен этот магазин.');
-        if(q($db,'SELECT id FROM reportsnew WHERE store=CAST(? AS CHAR) AND report_date=? AND id<>? LIMIT 1',[$d['store'],$d['report_date'],$id])->fetchColumn())throw new DomainException('Отчёт этого магазина за выбранный день уже существует.');
+        if(q($db,'SELECT id FROM reportsnew WHERE store=? AND report_date=? AND id<>? LIMIT 1',[$d['store'],$d['report_date'],$id])->fetchColumn())throw new DomainException('Отчёт этого магазина за выбранный день уже существует.');
         $fields=array_keys($d);
         if($old){
             q($db,'UPDATE reportsnew SET '.implode('=?,',$fields).'=? WHERE id=?',[...array_values($d),$id]);
@@ -86,9 +86,9 @@ function finance_month():string{$m=is_string($_GET['month']??null)?$_GET['month'
 function finance_period(string $m):array{$start=$m.'-01';return [$start,(new DateTimeImmutable($start))->modify('+1 month')->format('Y-m-d')];}
 function finance_rows(PDO $db,array $u,string $month,int $store=0):array{
     [$start,$end]=finance_period($month);
-    $sql='SELECT r.*,s.name AS store_name,COALESCE(e.first_name,'') AS first_name,COALESCE(e.last_name,CONCAT('Сотрудник №',r.employee_id)) AS last_name,COALESCE(i.is_checked,0) AS is_checked,i.checked_at FROM reportsnew r JOIN stores s ON CAST(s.id AS CHAR)=CAST(r.store AS CHAR) LEFT JOIN employees e ON e.id=r.employee_id LEFT JOIN incassation_checks i ON i.report_id=r.id WHERE r.report_date>=? AND r.report_date<?';$args=[$start,$end];
+    $sql='SELECT r.*,s.name AS store_name,COALESCE(e.first_name,\'\') AS first_name,COALESCE(e.last_name,CONCAT(\'Сотрудник №\',r.employee_id)) AS last_name,COALESCE(i.is_checked,0) AS is_checked,i.checked_at FROM reportsnew r JOIN stores s ON s.id=r.store LEFT JOIN employees e ON e.id=r.employee_id LEFT JOIN incassation_checks i ON i.report_id=r.id WHERE r.report_date>=? AND r.report_date<?';$args=[$start,$end];
     if(!finance_manager($u)){$sql.=' AND r.employee_id=?';$args[]=$u['id'];}
-    if($store){if(!finance_allowed(finance_stores($db,$u,false),$store))return [];$sql.=' AND r.store=CAST(? AS CHAR)';$args[]=$store;}
+    if($store){if(!finance_allowed(finance_stores($db,$u,false),$store))return [];$sql.=' AND r.store=?';$args[]=$store;}
     return q($db,$sql.' ORDER BY r.report_date DESC,r.store,r.id DESC',$args)->fetchAll();
 }
 function finance_errors(PDO $db,array $u,string $month,int $store=0):array{

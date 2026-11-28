@@ -14,7 +14,7 @@ function dashboard_stats(PDO $db,int $id,string $month):array{
 }
 function dashboard_store_latest(PDO $db):array{
  $today=local_day();$yesterday=(new DateTimeImmutable($today))->modify('-1 day')->format('Y-m-d');
- return q($db,"SELECT s.id,s.name, SUM(CASE WHEN r.report_date=? THEN r.revenue ELSE NULL END) AS today_revenue,SUM(CASE WHEN r.report_date=? THEN r.revenue ELSE NULL END) AS yesterday_revenue FROM stores s LEFT JOIN reportsnew r ON CAST(r.store AS CHAR)=CAST(s.id AS CHAR) AND r.report_date IN (?,?) WHERE s.is_active=1 AND s.name<>'Офис' AND s.id<>7777 GROUP BY s.id,s.name ORDER BY s.name",[$today,$yesterday,$today,$yesterday])->fetchAll();
+ return q($db,"SELECT s.id,s.name, SUM(CASE WHEN r.report_date=? THEN r.revenue ELSE NULL END) AS today_revenue,SUM(CASE WHEN r.report_date=? THEN r.revenue ELSE NULL END) AS yesterday_revenue FROM stores s LEFT JOIN reportsnew r ON r.store=s.id AND r.report_date IN (?,?) WHERE s.is_active=1 AND s.name<>'Офис' AND s.id<>7777 GROUP BY s.id,s.name ORDER BY s.name",[$today,$yesterday,$today,$yesterday])->fetchAll();
 }
 function dashboard_csv_cell(mixed $v):string{$s=(string)$v;return preg_match('/^[\s]*[=+\-@]/u',$s)||preg_match('/^[\t\r\n]/',$s)?"'".$s:$s;}
 function dashboard_export(PDO $db,array $u):never{
