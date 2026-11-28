@@ -24,4 +24,14 @@ expect(report_expected($r)===3000,'cash formula');expect(report_warnings($r)===[
 $r['cash_end']=2999;$r['co2_empty']=0;expect(count(report_warnings($r))===2,'cash and cylinder warnings');
 expect(!finance_allowed([['id'=>1]],2),'deny other store');expect(finance_allowed([['id'=>1]],1),'allowed store');
 expect(!finance_date('2026-02-31'),'reject invalid date');expect(finance_period('2026-12')===['2026-12-01','2027-01-01'],'year rollover');
+require __DIR__.'/../../site/app/operations.php';
+$rules=['all'=>['late_rule_time'=>'10:00:00','bonus_rule_time'=>'09:45:00']];
+$early=['work_date'=>'2026-11-01','arrival_time'=>'09:44:00','store'=>'test','is_excused'=>0];
+$late=['work_date'=>'2026-11-02','arrival_time'=>'10:11:00','store'=>'test','is_excused'=>0];
+$excused=array_replace($late,['work_date'=>'2026-11-03','is_excused'=>1]);
+$bonus=ops_bonus([$late,$early,$excused],[],[],$rules);
+expect($bonus['percent']===0&&$bonus['fine']===200,'bonus chronological, fine and excused');
+expect(ops_bonus([$late],[$late,$late,$late],[],$rules)['fine']===400,'double fine');
+expect(ops_bonus([$late],[$late,$late,$late],[$late,$late,$late],$rules)['fine']===800,'quadruple fine');
+expect(ops_bonus(array_fill(0,30,$early),[],[],$rules)['percent']===150,'bonus cap');
 echo "PASS: shuffle, answer mapping, progress, feedback, completion, escaping, password verification.\n";

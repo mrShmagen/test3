@@ -27,3 +27,5 @@ if(reportForm){
  };
  reportForm.addEventListener('input',calc);calc();
 }
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-confirm]');if(b&&!window.confirm(b.dataset.confirm))e.preventDefault();});

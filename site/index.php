@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
 require_once __DIR__.'/app/personnel.php';
 require_once __DIR__.'/app/finance.php';
+require_once __DIR__.'/app/operations.php';
 $page=is_string($_GET['page']??null)?$_GET['page']:'home';
 $user=current_user($db);
 if(session_status()!==PHP_SESSION_ACTIVE){header('Location: index.php?expired=1',true,303);exit;}
@@ -17,6 +18,17 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$user){header('Location: index.php?expired=1',true,303);exit;}
     if($action==='logout'){logout($db);redirect('login');}
     try{
+        $ops=['late_save'=>'lateness','late_delete'=>'lateness','late_rule_save'=>'lateness','late_rule_delete'=>'lateness','expiry_save'=>'expiry','expiry_delete'=>'expiry','pet_save'=>'pet','pet_delete'=>'pet','pet_sent'=>'pet'];
+        if(isset($ops[$action])){
+            if(!ops_ready($db))throw new DomainException('Установите SQL рабочего модуля.');
+            match($action){
+                'late_save'=>ops_late_save($db,$user),'late_delete'=>ops_late_delete($db,$user),
+                'late_rule_save'=>ops_rule_save($db,$user),'late_rule_delete'=>ops_rule_delete($db,$user),
+                'expiry_save'=>ops_expiry_save($db,$user),'expiry_delete'=>ops_expiry_delete($db,$user),
+                'pet_save'=>ops_pet_save($db,$user),default=>ops_pet_action($db,$user,$action)
+            };
+            flash('Изменения сохранены.');redirect($ops[$action]);
+        }
         if(in_array($action,['report_save','report_delete','finance_check'],true)){
             if(!finance_ready($db))throw new DomainException('Сначала установите SQL финансового модуля.');
             if($action==='report_save'){
@@ -48,18 +60,18 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             redirect('questions');
         }
         http_response_code(400);exit('Неизвестная операция.');
-    }catch(DomainException $ex){flash($ex->getMessage(),'error');if(str_starts_with($action,'report_'))redirect('reports');if($action==='finance_check')redirect('incassations');redirect(str_starts_with($action,'staff_')?'staff':(str_starts_with($action,'store_')?'stores':(in_array($action,['answer','next'],true)?'quiz':'questions')));}
+    }catch(DomainException $ex){flash($ex->getMessage(),'error');if(isset($ops[$action]))redirect($ops[$action]);if(str_starts_with($action,'report_'))redirect('reports');if($action==='finance_check')redirect('incassations');redirect(str_starts_with($action,'staff_')?'staff':(str_starts_with($action,'store_')?'stores':(in_array($action,['answer','next'],true)?'quiz':'questions')));}
 }
 if(!$user)$page='login';elseif($page==='login')redirect();
 if($user&&in_array($page,['questions','training','stores'],true))require_admin($user);
 if($user&&$page==='staff')require_management($user);
 if($user&&$page==='quiz'&&$user['role']!=='employee'){http_response_code(403);exit('Доступ запрещён.');}
-if(!in_array($page,['home','login','quiz','questions','training','staff','stores','reports','analytics','report_errors','incassations'],true))$page='home';
-if($user&&in_array($page,['analytics','report_errors','incassations'],true))finance_require_manager($user);
+if(!in_array($page,['home','login','quiz','questions','training','staff','stores','reports','analytics','report_errors','incassations','lateness','bonus','expiry','pet'],true))$page='home';
+if($user&&in_array($page,['analytics','report_errors','incassations','lateness'],true))finance_require_manager($user);
 $flash=take_flash();
-$nav=['home'=>'Главная'];if($user){$nav['reports']='Отчёты';if(finance_manager($user)){$nav['analytics']='Аналитика';$nav['report_errors']='Ошибки отчётов';$nav['incassations']='Инкассации';}}if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='admin')$nav['stores']='Магазины';if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
+$nav=['home'=>'Главная'];if($user){$nav['reports']='Отчёты';$nav['bonus']='Премия';$nav['expiry']='Сроки годности';$nav['pet']='Заказы ПЭТ';if(finance_manager($user)){$nav['analytics']='Аналитика';$nav['lateness']='Опоздания';$nav['report_errors']='Ошибки отчётов';$nav['incassations']='Инкассации';}}if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='admin')$nav['stores']='Магазины';if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
 ?><!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=4"><script defer src="assets/site.js?v=4"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=5"><script defer src="assets/site.js?v=5"></script></head>
 <body <?php if($user):?>data-auth="1"<?php endif;?>>
 <?php if(!$user):?>
 <main class="login-layout"><div class="login-card panel"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="eyebrow">Внутренний портал</div><h1>Добро пожаловать</h1><p class="muted">Войдите под своей учётной записью.</p>
@@ -74,7 +86,8 @@ $nav=['home'=>'Главная'];if($user){$nav['reports']='Отчёты';if(fina
 <section class="hero"><div class="eyebrow">Сегодня · <?=e(date('d.m.Y'))?></div><h1>Здравствуйте, <?=e($user['first_name'])?>!</h1><p><?=e($user['store']?:'Рабочее пространство сети')?> · <?=e(role_title($user['role']))?></p></section>
 <?php if($user['role']==='employee'):$done=q($db,'SELECT completed_at FROM v2_quiz_attempts WHERE employee_id=? AND quiz_date=?',[$user['id'],local_day()])->fetch();?><section class="panel feature"><div><div class="eyebrow">Ежедневное обучение</div><h2><?=!empty($done['completed_at'])?'Сегодняшний тест пройден':'Пять минут для новых знаний'?></h2><p class="muted">Учимся на ответах, без штрафов и влияния на премию.</p></div><a class="primary" href="index.php?page=quiz"><?=!empty($done['completed_at'])?'Посмотреть результат':'Перейти к тесту'?></a></section><?php endif;?>
 <?php if($user['role']==='admin'):?><div class="cards"><a class="panel link-card" href="index.php?page=questions"><div class="eyebrow">Обучение</div><h2>Банк вопросов</h2><p>Добавление, редактирование и отключение вопросов.</p></a><a class="panel link-card" href="index.php?page=training"><div class="eyebrow">Обучение</div><h2>Прохождение тестов</h2><p>Контроль факта обучения сотрудников.</p></a></div><?php endif;?>
-<section class="panel"><h2>Модули в разработке</h2><p class="muted">Рабочие данные и операции пока остаются в старом сайте. На этой версии проверяем ядро и обучение.</p><div class="module-grid"><?php foreach(['Опоздания и премии','Сроки годности','Заказы ПЭТ'] as $name):?><div class="module"><?=e($name)?><small>Следующие этапы</small></div><?php endforeach;?></div></section>
+<section class="panel"><h2>Рабочие разделы</h2><div class="module-grid"><?php foreach($nav as $key=>$name):if($key==='home')continue;?><a class="module" href="index.php?page=<?=e($key)?>"><?=e($name)?><small>Открыть раздел →</small></a><?php endforeach;?></div></section>
+<?php elseif(in_array($page,['lateness','bonus','expiry','pet'],true)):require __DIR__.'/app/views/operations.php';?>
 <?php elseif(in_array($page,['reports','analytics','report_errors','incassations'],true)):require __DIR__.'/app/views/finance.php';?>
 <?php elseif($page==='staff'):require __DIR__.'/app/views/staff.php';?>
 <?php elseif($page==='stores'):require __DIR__.'/app/views/stores.php';?>
