@@ -80,3 +80,38 @@ function ops_pet_action(PDO $db,array $u,string $action):void{
 }
 function ops_select_store(array $stores,string $current='',bool $all=false):void{echo '<select name="store"'.($all?'':' required').'>';echo '<option value="">'.($all?'Все магазины':'Выберите магазин').'</option>';foreach($stores as $s)echo '<option value="'.e($s).'" '.($s===$current?'selected':'').'>'.e($s).'</option>';echo '</select>';}
 function ops_scope_sql(array $stores,string $column):array{if(!$stores)return ['1=0',[]];return [$column.' IN ('.implode(',',array_fill(0,count($stores),'?')).')',$stores];}
+
+function ops_batch_values(array $input,string $store):array{
+    $rows=$input['products']??null;if(!is_array($rows)||count($rows)<1||count($rows)>50)throw new DomainException('Добавьте от 1 до 50 товаров.');
+    $out=[];foreach($rows as $i=>$r){
+        if(!is_array($r))throw new DomainException('Некорректная строка товара.');
+        $d=[];foreach(['product_name'=>255,'product_kod'=>11,'expiry_date'=>10,'quantity'=>10,'comment'=>2000] as $k=>$max){
+            $v=$r[$k]??'';if(!is_string($v)||preg_match('//u',$v)!==1||preg_match_all('/./us',$v)>$max)throw new DomainException('Некорректное поле товара.');$d[$k]=trim($v);
+        }
+        if($d['product_name']===''||!finance_date($d['expiry_date'])||!preg_match('/\A[0-9]{1,10}\z/',$d['quantity'])||(int)$d['quantity']<1||(int)$d['quantity']>2147483647)throw new DomainException('Строка '.(count($out)+1).': заполните название, дату и положительное количество.');
+        $out[]=['store'=>$store,'product_name'=>$d['product_name'],'product_kod'=>$d['product_kod']?:null,'expiry_date'=>$d['expiry_date'],'quantity'=>(int)$d['quantity'],'comment'=>$d['comment']];
+    }return $out;
+}
+function ops_expiry_batch(PDO $db,array $u):void{
+    $store=post_string('store');ops_store($db,$u,$store);$rows=ops_batch_values($_POST,$store);
+    ops_tx($db,function()use($db,$u,$store,$rows){
+        ops_lock_store($db,$store);
+        foreach($rows as $d){
+            q($db,'INSERT INTO expired_products(store,product_name,product_kod,expiry_date,quantity,comment,created_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP())',[...array_values($d),$u['id']]);
+            ops_expiry_log($db,$u,(int)$db->lastInsertId(),'add',null,$d);
+        }
+    });
+}
+function ops_expiry_quick(PDO $db,array $u):void{
+    $id=ops_int('id',1);$key=post_string('field');
+    if(!in_array($key,['quantity','comment'],true))throw new DomainException('Недопустимое поле.');
+    $v=$key==='quantity'?ops_int('quantity',1):ops_text('comment',2000);
+    ops_tx($db,function()use($db,$u,$id,$key,$v){
+        $r=q($db,'SELECT * FROM expired_products WHERE id=? FOR UPDATE',[$id])->fetch();if(!$r)throw new DomainException('Товар не найден.');
+        ops_store($db,$u,$r['store']);
+        if((string)$r[$key]!==post_string('old_value'))throw new DomainException('Данные уже изменены. Повторите операцию.');
+        q($db,'UPDATE expired_products SET '.$key.'=? WHERE id=?',[$v,$id]);
+        ops_expiry_log($db,$u,$id,'update_'.$key,[$key=>$r[$key]],[$key=>$v]);
+    });
+}
+function ops_expiry_days(string $date):int{return (int)(new DateTimeImmutable(local_day()))->diff(new DateTimeImmutable($date))->format('%r%a');}

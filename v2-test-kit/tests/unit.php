@@ -34,4 +34,9 @@ expect($bonus['percent']===0&&$bonus['fine']===200,'bonus chronological, fine an
 expect(ops_bonus([$late],[$late,$late,$late],[],$rules)['fine']===400,'double fine');
 expect(ops_bonus([$late],[$late,$late,$late],[$late,$late,$late],$rules)['fine']===800,'quadruple fine');
 expect(ops_bonus(array_fill(0,30,$early),[],[],$rules)['percent']===150,'bonus cap');
+$batch=ops_batch_values(['products'=>[['product_name'=>'Товар','expiry_date'=>'2026-12-01','quantity'=>'2','comment'=>'']]],'Точка');
+expect(count($batch)===1&&$batch[0]['quantity']===2,'batch validation');
+try{ops_batch_values(['products'=>[['product_name'=>'Товар','expiry_date'=>'2026-02-31','quantity'=>'2']]],'Точка');throw new RuntimeException('invalid expiry accepted');}catch(DomainException $ex){}
+expect(finance_error_type('Касса на конец: указано 100')==='cash','error category');
+expect(finance_error_type('Нет данных продаж для сверки.')==='no_sales','missing sales category');
 echo "PASS: shuffle, answer mapping, progress, feedback, completion, escaping, password verification.\n";

@@ -120,3 +120,15 @@ function finance_check(PDO $db,array $u):void{
     }catch(Throwable $ex){if($db->inTransaction())$db->rollBack();throw $ex;}
 }
 function rub(mixed $v):string{return number_format((int)$v,0,',',' ').' ₽';}
+
+function finance_error_type(string $s):string{
+ if(str_starts_with($s,'Касса на конец:'))return 'cash';
+ if(str_starts_with($s,'Общее количество баллонов'))return 'cylinders';
+ if(str_starts_with($s,'Касса на начало'))return 'continuity';
+ if(str_starts_with($s,'Пропущено'))return 'missing';
+ if(str_starts_with($s,'Дублирующий'))return 'duplicate';
+ if(str_starts_with($s,'Нет данных продаж'))return 'no_sales';
+ if(str_starts_with($s,'Расхождение выручки'))return 'revenue';
+ if(str_starts_with($s,'Расхождение безналичных'))return 'cashless';
+ return 'other';
+}

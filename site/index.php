@@ -19,13 +19,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$user){header('Location: index.php?expired=1',true,303);exit;}
     if($action==='logout'){logout($db);redirect('login');}
     try{
-        $ops=['late_save'=>'lateness','late_delete'=>'lateness','late_rule_save'=>'lateness','late_rule_delete'=>'lateness','expiry_save'=>'expiry','expiry_delete'=>'expiry','pet_save'=>'pet','pet_delete'=>'pet','pet_sent'=>'pet'];
+        $ops=['late_save'=>'lateness','late_delete'=>'lateness','late_rule_save'=>'lateness','late_rule_delete'=>'lateness','expiry_save'=>'expiry','expiry_delete'=>'expiry','expiry_batch'=>'expiry','expiry_quick'=>'expiry','pet_save'=>'pet','pet_delete'=>'pet','pet_sent'=>'pet'];
         if(isset($ops[$action])){
             if(!ops_ready($db))throw new DomainException('Установите SQL рабочего модуля.');
             match($action){
                 'late_save'=>ops_late_save($db,$user),'late_delete'=>ops_late_delete($db,$user),
                 'late_rule_save'=>ops_rule_save($db,$user),'late_rule_delete'=>ops_rule_delete($db,$user),
-                'expiry_save'=>ops_expiry_save($db,$user),'expiry_delete'=>ops_expiry_delete($db,$user),
+                'expiry_save'=>ops_expiry_save($db,$user),'expiry_delete'=>ops_expiry_delete($db,$user),'expiry_batch'=>ops_expiry_batch($db,$user),'expiry_quick'=>ops_expiry_quick($db,$user),
                 'pet_save'=>ops_pet_save($db,$user),default=>ops_pet_action($db,$user,$action)
             };
             flash('Изменения сохранены.');redirect($ops[$action]);
@@ -73,7 +73,7 @@ if($user&&in_array($page,['analytics','report_errors','incassations','lateness']
 $flash=take_flash();
 $nav=['home'=>'Главная'];if($user){$nav['reports']='Отчёты';$nav['bonus']='Премия';$nav['expiry']='Сроки годности';$nav['pet']='Заказы ПЭТ';if(finance_manager($user)){$nav['analytics']='Аналитика';$nav['lateness']='Опоздания';$nav['report_errors']='Ошибки отчётов';$nav['incassations']='Инкассации';}}if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='admin')$nav['stores']='Магазины';if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
 ?><!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=5"><script defer src="assets/site.js?v=5"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=6"><script defer src="assets/site.js?v=6"></script></head>
 <body <?php if($user):?>data-auth="1"<?php endif;?>>
 <?php if(!$user):?>
 <main class="login-layout"><div class="login-card panel"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="eyebrow">Внутренний портал</div><h1>Добро пожаловать</h1><p class="muted">Войдите под своей учётной записью.</p>

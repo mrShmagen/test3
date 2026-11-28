@@ -29,3 +29,12 @@ if(reportForm){
 }
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-confirm]');if(b&&!window.confirm(b.dataset.confirm))e.preventDefault();});
+
+const expiryBatch=document.querySelector('[data-expiry-batch]');
+if(expiryBatch){
+ const container=expiryBatch.querySelector('[data-expiry-rows]');
+ const template=container.querySelector('[data-expiry-row]').cloneNode(true);
+ const renumber=()=>{const rows=[...container.querySelectorAll('[data-expiry-row]')];rows.forEach((row,i)=>{row.querySelector('legend').textContent='Товар '+(i+1);row.querySelectorAll('[name]').forEach(x=>x.name=x.name.replace(/products\[\d+\]/,'products['+i+']'));row.querySelector('[data-remove-expiry]').disabled=rows.length===1;});expiryBatch.querySelector('[data-add-expiry]').disabled=rows.length>=50;};
+ expiryBatch.querySelector('[data-add-expiry]').addEventListener('click',()=>{if(container.children.length>=50)return;const row=template.cloneNode(true);container.append(row);renumber();row.querySelector('input').focus();});
+ container.addEventListener('click',e=>{const b=e.target.closest('[data-remove-expiry]');if(b&&container.children.length>1){b.closest('[data-expiry-row]').remove();renumber();}});renumber();
+}
