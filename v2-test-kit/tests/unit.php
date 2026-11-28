@@ -12,4 +12,10 @@ expect(normalize_phone('+7 (900) 123-45-67')==='79001234567','international phon
 expect(normalize_phone('8 900 123 45 67')==='79001234567','domestic phone');
 expect(normalize_phone('9001234567')==='79001234567','ten digits');
 expect(normalize_phone('wrong')==='','invalid phone');
+require __DIR__.'/../../site/app/personnel.php';
+expect(staff_can_manage(['role'=>'manager'],'employee'),'manager can manage employee');
+expect(!staff_can_manage(['role'=>'manager'],'admin'),'manager cannot assign admin');
+expect(!staff_can_manage(['role'=>'admin'],'admin'),'cannot change peer admin');
+expect(staff_can_manage(['role'=>'deputy'],'manager'),'deputy can manage manager');
+expect(staff_date('')===null,'empty hire date');
 echo "PASS: shuffle, answer mapping, progress, feedback, completion, escaping, password verification.\n";

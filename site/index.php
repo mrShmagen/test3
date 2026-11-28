@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
+require_once __DIR__.'/app/personnel.php';
 $page=is_string($_GET['page']??null)?$_GET['page']:'home';
 $user=current_user($db);
 if(session_status()!==PHP_SESSION_ACTIVE){header('Location: index.php?expired=1',true,303);exit;}
@@ -15,6 +16,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$user){header('Location: index.php?expired=1',true,303);exit;}
     if($action==='logout'){logout($db);redirect('login');}
     try{
+        if($action==='staff_save'){staff_save($db,$user);flash('Сотрудник сохранён.');redirect('staff');}
+        if($action==='staff_toggle'){staff_toggle($db,$user,(int)post_string('id'));flash('Статус сотрудника изменён.');redirect('staff');}
+        if($action==='store_save'){store_save($db,$user);flash('Магазин сохранён.');redirect('stores');}
+        if($action==='store_toggle'){store_toggle($db,$user,(int)post_string('id'));flash('Статус магазина изменён.');redirect('stores');}
         if(in_array($action,['answer','next'],true)){
             if($user['role']!=='employee'){http_response_code(403);exit('Доступ запрещён.');}
             $item=filter_var($_POST['item_id']??null,FILTER_VALIDATE_INT);$choice=filter_var($_POST['choice']??null,FILTER_VALIDATE_INT);
@@ -32,16 +37,17 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             redirect('questions');
         }
         http_response_code(400);exit('Неизвестная операция.');
-    }catch(DomainException $ex){flash($ex->getMessage(),'error');redirect(in_array($action,['answer','next'],true)?'quiz':'questions');}
+    }catch(DomainException $ex){flash($ex->getMessage(),'error');redirect(str_starts_with($action,'staff_')?'staff':(str_starts_with($action,'store_')?'stores':(in_array($action,['answer','next'],true)?'quiz':'questions')));}
 }
 if(!$user)$page='login';elseif($page==='login')redirect();
-if($user&&in_array($page,['questions','training'],true))require_admin($user);
+if($user&&in_array($page,['questions','training','stores'],true))require_admin($user);
+if($user&&$page==='staff')require_management($user);
 if($user&&$page==='quiz'&&$user['role']!=='employee'){http_response_code(403);exit('Доступ запрещён.');}
-if(!in_array($page,['home','login','quiz','questions','training'],true))$page='home';
+if(!in_array($page,['home','login','quiz','questions','training','staff','stores'],true))$page='home';
 $flash=take_flash();
-$nav=['home'=>'Главная'];if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
+$nav=['home'=>'Главная'];if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='admin')$nav['stores']='Магазины';if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
 ?><!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=2"><script defer src="assets/site.js"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=3"><script defer src="assets/site.js?v=3"></script></head>
 <body <?php if($user):?>data-auth="1"<?php endif;?>>
 <?php if(!$user):?>
 <main class="login-layout"><div class="login-card panel"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="eyebrow">Внутренний портал</div><h1>Добро пожаловать</h1><p class="muted">Войдите под своей учётной записью.</p>
@@ -56,7 +62,9 @@ $nav=['home'=>'Главная'];if($user&&$user['role']==='employee')$nav['quiz'
 <section class="hero"><div class="eyebrow">Сегодня · <?=e(date('d.m.Y'))?></div><h1>Здравствуйте, <?=e($user['first_name'])?>!</h1><p><?=e($user['store']?:'Рабочее пространство сети')?> · <?=e(role_title($user['role']))?></p></section>
 <?php if($user['role']==='employee'):$done=q($db,'SELECT completed_at FROM v2_quiz_attempts WHERE employee_id=? AND quiz_date=?',[$user['id'],local_day()])->fetch();?><section class="panel feature"><div><div class="eyebrow">Ежедневное обучение</div><h2><?=!empty($done['completed_at'])?'Сегодняшний тест пройден':'Пять минут для новых знаний'?></h2><p class="muted">Учимся на ответах, без штрафов и влияния на премию.</p></div><a class="primary" href="index.php?page=quiz"><?=!empty($done['completed_at'])?'Посмотреть результат':'Перейти к тесту'?></a></section><?php endif;?>
 <?php if($user['role']==='admin'):?><div class="cards"><a class="panel link-card" href="index.php?page=questions"><div class="eyebrow">Обучение</div><h2>Банк вопросов</h2><p>Добавление, редактирование и отключение вопросов.</p></a><a class="panel link-card" href="index.php?page=training"><div class="eyebrow">Обучение</div><h2>Прохождение тестов</h2><p>Контроль факта обучения сотрудников.</p></a></div><?php endif;?>
-<section class="panel"><h2>Модули в разработке</h2><p class="muted">Рабочие данные и операции пока остаются в старом сайте. На этой версии проверяем ядро и обучение.</p><div class="module-grid"><?php foreach(['Ежедневные отчёты','Управленческая аналитика','Сотрудники','Опоздания и премии','Сроки годности','Заказы ПЭТ','Инкассации'] as $name):?><div class="module"><?=e($name)?><small>Следующие этапы</small></div><?php endforeach;?></div></section>
+<section class="panel"><h2>Модули в разработке</h2><p class="muted">Рабочие данные и операции пока остаются в старом сайте. На этой версии проверяем ядро и обучение.</p><div class="module-grid"><?php foreach(['Ежедневные отчёты','Управленческая аналитика','Опоздания и премии','Сроки годности','Заказы ПЭТ','Инкассации'] as $name):?><div class="module"><?=e($name)?><small>Следующие этапы</small></div><?php endforeach;?></div></section>
+<?php elseif($page==='staff'):require __DIR__.'/app/views/staff.php';?>
+<?php elseif($page==='stores'):require __DIR__.'/app/views/stores.php';?>
 <?php elseif($page==='quiz'):$attempt=daily_attempt($db,(int)$user['id'],(int)$config['questions_per_day']);?>
 <section class="page-heading"><div class="eyebrow">Ежедневное обучение</div><h1>Утренний тест</h1><p class="muted">Не бойтесь ошибаться — главное запомнить правильный ответ.</p></section>
 <?php if(!$attempt):?><section class="panel"><h2>Вопросы ещё готовятся</h2><p>Необходимо не менее пяти активных вопросов.</p></section><?php else:$items=quiz_items($db,(int)$attempt['id']);$progress=quiz_progress($items);$item=$progress['next'];?><section class="panel quiz-card">

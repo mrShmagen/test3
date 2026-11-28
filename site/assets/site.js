@@ -12,3 +12,6 @@ if(document.body.dataset.auth==='1'){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSession();});
   window.addEventListener('pageshow',e=>{if(e.persisted)checkSession();});
 }
+
+const staffSearch=document.querySelector('[data-staff-search]');
+if(staffSearch){staffSearch.addEventListener('input',()=>{const term=staffSearch.value.trim().toLocaleLowerCase('ru');document.querySelectorAll('[data-staff-row]').forEach(row=>{row.hidden=!row.textContent.toLocaleLowerCase('ru').includes(term);});});}
