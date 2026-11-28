@@ -40,3 +40,14 @@ if(expiryBatch){
 }
 
 const mobileMenu=document.querySelector('#mobile-menu');const mobileMore=document.querySelector('[data-mobile-more]');if(mobileMenu&&mobileMore){mobileMore.addEventListener('click',()=>{mobileMenu.showModal();mobileMore.setAttribute('aria-expanded','true');});mobileMenu.querySelector('[data-mobile-close]').addEventListener('click',()=>mobileMenu.close());mobileMenu.addEventListener('close',()=>mobileMore.setAttribute('aria-expanded','false'));mobileMenu.addEventListener('click',e=>{if(e.target===mobileMenu){const r=mobileMenu.getBoundingClientRect();if(e.clientY<r.top)mobileMenu.close();}});}
+
+/* Mobile tables become labeled records, without changing their server-rendered contents. */
+document.querySelectorAll('.finance-table table').forEach(table=>{
+ const headers=[...table.querySelectorAll('thead tr:first-child th')];
+ if(!headers.length||headers.some(h=>h.colSpan!==1))return;
+ const rows=[...table.querySelectorAll('tbody tr')];
+ if(rows.some(r=>r.cells.length!==headers.length||[...r.cells].some(c=>c.colSpan!==1)))return;
+ table.classList.add('responsive-records');
+ const labels=headers.map(h=>h.childNodes.length?([...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()||h.textContent.trim()):h.textContent.trim());
+ rows.forEach(row=>[...row.cells].forEach((cell,i)=>{cell.dataset.label=labels[i];if(!labels[i]||labels[i]==='Действия')cell.classList.add('record-actions');}));
+});
