@@ -18,4 +18,10 @@ expect(!staff_can_manage(['role'=>'manager'],'admin'),'manager cannot assign adm
 expect(!staff_can_manage(['role'=>'admin'],'admin'),'cannot change peer admin');
 expect(staff_can_manage(['role'=>'deputy'],'manager'),'deputy can manage manager');
 expect(staff_date('')===null,'empty hire date');
+require __DIR__.'/../../site/app/finance.php';
+$r=['cash_start'=>1000,'purchase'=>100,'expense'=>200,'income'=>300,'encashment'=>1000,'revenue'=>5000,'cashless'=>2000,'cash_end'=>3000,'co2_full'=>2,'co2_empty'=>2,'nitrogen_full'=>1,'nitrogen_empty'=>1];
+expect(report_expected($r)===3000,'cash formula');expect(report_warnings($r)===[],'correct report');
+$r['cash_end']=2999;$r['co2_empty']=0;expect(count(report_warnings($r))===2,'cash and cylinder warnings');
+expect(!finance_allowed([['id'=>1]],2),'deny other store');expect(finance_allowed([['id'=>1]],1),'allowed store');
+expect(!finance_date('2026-02-31'),'reject invalid date');expect(finance_period('2026-12')===['2026-12-01','2027-01-01'],'year rollover');
 echo "PASS: shuffle, answer mapping, progress, feedback, completion, escaping, password verification.\n";

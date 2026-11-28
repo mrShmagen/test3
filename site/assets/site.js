@@ -15,3 +15,15 @@ if(document.body.dataset.auth==='1'){
 
 const staffSearch=document.querySelector('[data-staff-search]');
 if(staffSearch){staffSearch.addEventListener('input',()=>{const term=staffSearch.value.trim().toLocaleLowerCase('ru');document.querySelectorAll('[data-staff-row]').forEach(row=>{row.hidden=!row.textContent.toLocaleLowerCase('ru').includes(term);});});}
+
+const reportForm=document.querySelector('[data-report-form]');
+if(reportForm){
+ const num=key=>Number(reportForm.elements.namedItem(key)?.value||0);
+ const calc=()=>{
+  const expected=num('cash_start')-num('purchase')-num('expense')+num('income')-num('encashment')+num('revenue')-num('cashless');
+  reportForm.querySelector('[data-cash-expected]').textContent=expected.toLocaleString('ru-RU')+' ₽';
+  const difference=num('cash_end')-expected;
+  reportForm.querySelector('[data-cash-difference]').textContent=difference?'Разница: '+difference.toLocaleString('ru-RU')+' ₽':'Касса сходится';
+ };
+ reportForm.addEventListener('input',calc);calc();
+}

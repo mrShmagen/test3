@@ -3,7 +3,7 @@ declare(strict_types=1);
 function current_user(PDO $db):?array{
     $id=$_SESSION['employee_id']??null;$token=$_SESSION['auth_token']??null;
     if(!$id||!is_string($token))return null;
-    $row=q($db,'SELECT e.id,e.phone,e.first_name,e.last_name,e.role,e.store FROM employees e JOIN v2_sessions s ON s.employee_id=e.id WHERE e.id=? AND e.is_active=1 AND s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',[$id,hash('sha256',$token)])->fetch();
+    $row=q($db,'SELECT e.id,e.phone,e.first_name,e.last_name,e.role,e.store,e.additional_store,e.additional_store_2 FROM employees e JOIN v2_sessions s ON s.employee_id=e.id WHERE e.id=? AND e.is_active=1 AND s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',[$id,hash('sha256',$token)])->fetch();
     if(!$row||!in_array($row['role'],['employee','manager','deputy','admin'],true)){clear_local_session();return null;}
     return $row;
 }
