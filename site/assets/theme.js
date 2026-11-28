@@ -1,0 +1,1 @@
+(()=>{let value='light';try{value=localStorage.getItem('pivland-theme')||'light';}catch(e){}document.documentElement.dataset.theme=value==='dark'?'dark':'light';})();

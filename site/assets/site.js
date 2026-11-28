@@ -51,3 +51,5 @@ document.querySelectorAll('.finance-table table').forEach(table=>{
  const labels=headers.map(h=>h.childNodes.length?([...h.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()||h.textContent.trim()):h.textContent.trim());
  rows.forEach(row=>[...row.cells].forEach((cell,i)=>{cell.dataset.label=labels[i];if(!labels[i]||labels[i]==='Действия')cell.classList.add('record-actions');}));
 });
+
+document.querySelectorAll('[data-theme-toggle]').forEach(b=>{const sync=()=>{const dark=document.documentElement.dataset.theme==='dark';b.setAttribute('aria-pressed',String(dark));b.querySelector('[data-theme-symbol]').textContent=dark?'☀':'☾';b.title=dark?'Светлая тема':'Ночная тема';};sync();b.addEventListener('click',()=>{const v=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=v;try{localStorage.setItem('pivland-theme',v)}catch(e){}sync();});});

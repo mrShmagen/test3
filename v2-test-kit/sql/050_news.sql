@@ -1,0 +1,4 @@
+SET NAMES utf8mb4;
+CREATE TABLE IF NOT EXISTS v2_portal_settings (setting_key VARCHAR(64) PRIMARY KEY,setting_value VARCHAR(255) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO v2_portal_settings(setting_key,setting_value) VALUES('news_enabled','1') ON DUPLICATE KEY UPDATE setting_key=VALUES(setting_key);
+CREATE TABLE IF NOT EXISTS v2_news (id INT AUTO_INCREMENT PRIMARY KEY,title VARCHAR(180) NOT NULL,body TEXT NOT NULL,kind ENUM('news','event') NOT NULL DEFAULT 'news',tone ENUM('orange','blue','purple','green','red') NOT NULL DEFAULT 'orange',audience ENUM('all','employee','management') NOT NULL DEFAULT 'all',starts_on DATE NULL,ends_on DATE NULL,event_on DATE NULL,pinned TINYINT(1) NOT NULL DEFAULT 0,active TINYINT(1) NOT NULL DEFAULT 1,created_by INT NOT NULL,created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,KEY idx_visible(active,pinned,starts_on,ends_on)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
