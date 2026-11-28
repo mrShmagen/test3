@@ -9,7 +9,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if($action==='login'){
         if($user)redirect();
         $password=is_string($_POST['password']??null)?$_POST['password']:'';
-        if(login($db,post_string('login'),$password))redirect();
+        if(login($db,post_string('phone'),$password))redirect();
         flash('Не удалось войти. Проверьте данные или повторите попытку позже.','error');redirect('login');
     }
     if(!$user){header('Location: index.php?expired=1',true,303);exit;}
@@ -47,7 +47,7 @@ $nav=['home'=>'Главная'];if($user&&$user['role']==='employee')$nav['quiz'
 <main class="login-layout"><div class="login-card panel"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="eyebrow">Внутренний портал</div><h1>Добро пожаловать</h1><p class="muted">Войдите под своей учётной записью.</p>
 <?php if(isset($_GET['expired'])):?><div class="notice error" role="alert">Сессия завершена. Возможно, выполнен вход на другом устройстве.</div><?php endif;?>
 <?php if($flash):?><div class="notice <?=e($flash[1])?>" role="alert"><?=e($flash[0])?></div><?php endif;?>
-<form method="post" class="form-stack"><?=csrf_field()?><?=hidden('action','login')?><label>Логин<input name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="100" placeholder="Ваш логин"></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="4096" placeholder="Ваш пароль"></label><button class="primary" type="submit">Войти</button></form></div><div class="login-aside"><span>ПИВЛЯНДИЯ / КОМАНДА</span><h2>Работаем<br>вместе.</h2><p>Единое рабочее пространство сотрудников сети.</p><div class="aside-line"></div></div></main>
+<form method="post" class="form-stack"><?=csrf_field()?><?=hidden('action','login')?><label>Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="username" required maxlength="30" placeholder="+7 (___) ___-__-__"></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="4096" placeholder="Ваш пароль"></label><button class="primary" type="submit">Войти</button></form></div><div class="login-aside"><span>ПИВЛЯНДИЯ / КОМАНДА</span><h2>Работаем<br>вместе.</h2><p>Единое рабочее пространство сотрудников сети.</p><div class="aside-line"></div></div></main>
 <?php else:?>
 <div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><nav aria-label="Разделы"><?php foreach($nav as $key=>$name):?><a href="index.php?page=<?=e($key)?>" <?=$key===$page?'aria-current="page"':''?>><?=e($name)?></a><?php endforeach;?></nav><div class="sidebar-foot">Внутренний портал · V2<br>Тестовая версия</div></aside>
 <div class="workspace"><header class="topbar"><div><div class="eyebrow">Рабочее пространство</div><strong><?=e($nav[$page]??'Главная')?></strong></div><div class="account"><span class="account-name"><?=e($user['first_name'].' '.$user['last_name'])?><small><?=e(role_title($user['role']))?></small></span><form method="post"><?=csrf_field()?><?=hidden('action','logout')?><button class="secondary small">Выйти</button></form></div></header>

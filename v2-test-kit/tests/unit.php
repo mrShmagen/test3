@@ -8,4 +8,8 @@ expect(count($positions)===4,'all positions observed');
 $items=[['id'=>1,'selected_index'=>null,'correct_index'=>2,'acknowledged_at'=>null],['id'=>2,'selected_index'=>null,'correct_index'=>0,'acknowledged_at'=>null]];
 expect(quiz_progress($items)['next']['id']===1,'first item');$items[0]['selected_index']=1;expect(quiz_progress($items)['next']['id']===1,'feedback stays');expect(quiz_progress($items)['correct']===0,'wrong answer');$items[0]['acknowledged_at']='now';expect(quiz_progress($items)['next']['id']===2,'next item');$items[1]['selected_index']=0;expect(quiz_progress($items)['correct']===1,'correct answer');$items[1]['acknowledged_at']='now';expect(quiz_progress($items)['next']===null,'completed');expect(e('<script>')==='&lt;script&gt;','escape');
 $hash=make_password_hash('test-password-123');expect(password_verify('test-password-123',$hash),'password verified');expect(!password_verify('wrong',$hash),'bad password rejected');
+expect(normalize_phone('+7 (900) 123-45-67')==='79001234567','international phone');
+expect(normalize_phone('8 900 123 45 67')==='79001234567','domestic phone');
+expect(normalize_phone('9001234567')==='79001234567','ten digits');
+expect(normalize_phone('wrong')==='','invalid phone');
 echo "PASS: shuffle, answer mapping, progress, feedback, completion, escaping, password verification.\n";
