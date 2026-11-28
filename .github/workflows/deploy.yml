@@ -1,0 +1,59 @@
+name: Deploy V2 to testnew
+
+on:
+  push:
+    branches: [v2]
+    paths:
+      - 'site/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pivland-report-testnew
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - name: Validate deployment directory and syntax
+        run: |
+          test -f site/index.php
+          find site -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          find site -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
+
+      - name: Upload to restricted test FTP account
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./site/
+          server-dir: /
+          dangerous-clean-slate: false
+          state-name: .ftp-deploy-v2-state.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            **/config.php
+            **/configpass.php
+            **/.env*
+            **/*.sql
+            **/*.zip
+            **/tests/**
+            **/logs/**
+            **/storage/**
+            **/employees/**
