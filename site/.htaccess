@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(config(pass)?(\.example)?\.php|deploy-target\.txt|\.ftp-deploy-v2-state\.json)$">
+  Require all denied
+</FilesMatch>

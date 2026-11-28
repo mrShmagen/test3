@@ -5,6 +5,8 @@ on:
     branches: [v2]
     paths:
       - 'site/**'
+      - '.github/workflows/deploy.yml'
+      - 'v2-test-kit/tests/unit.php'
 
 permissions:
   contents: read
@@ -19,19 +21,37 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           coverage: none
-
       - name: Validate deployment directory and syntax
         run: |
           test -f site/index.php
           find site -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
           find site -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
-
+          php v2-test-kit/tests/unit.php
+      - name: Verify isolated test FTP directory
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FTP_SERVER" || -z "$FTP_USERNAME" || -z "$FTP_PASSWORD" ]]; then
+            echo "Configure FTP_SERVER, FTP_USERNAME, FTP_PASSWORD in repository secrets."
+            exit 1
+          fi
+          if [[ ! "$FTP_SERVER" =~ ^[A-Za-z0-9.-]+$ ]]; then
+            echo "FTP_SERVER must contain only the FTP hostname."
+            exit 1
+          fi
+          target="$(curl --fail --silent --show-error --ssl-reqd --connect-timeout 20 --max-time 60 --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER:21/deploy-target.txt")"
+          if [[ "$target" != "pivland-report-testnew-v2" ]]; then
+            echo "FTP target is not confirmed as the testnew directory. Nothing uploaded."
+            exit 1
+          fi
       - name: Upload to restricted test FTP account
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -50,6 +70,7 @@ jobs:
             **/node_modules/**
             **/config.php
             **/configpass.php
+            **/deploy-target.txt
             **/.env*
             **/*.sql
             **/*.zip
