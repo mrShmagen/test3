@@ -14,7 +14,7 @@ date_default_timezone_set($config['timezone']);
 require_once __DIR__.'/helpers.php';
 require_once __DIR__.'/auth.php';
 require_once __DIR__.'/quiz.php';
-if(!is_file($root.'/configpass.php')){http_response_code(503);header('Content-Type: text/plain; charset=UTF-8');exit('Пивляндия V2: создайте configpass.php для отдельной тестовой базы.');}
+if(!is_file($root.'/configpass.php')){http_response_code(503);header('Content-Type: text/plain; charset=UTF-8');exit('Пивляндия 3.0: отсутствует файл configpass.php.');}
 require $root.'/configpass.php';
 if(!isset($host,$dbname,$username,$password)||$dbname==='TEST_DATABASE'||$dbname==='u1677858_report')throw new RuntimeException('Use a separate test database');
 $db=new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4",$username,$password,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);

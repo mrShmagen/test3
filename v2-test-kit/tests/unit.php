@@ -39,4 +39,7 @@ expect(count($batch)===1&&$batch[0]['quantity']===2,'batch validation');
 try{ops_batch_values(['products'=>[['product_name'=>'Товар','expiry_date'=>'2026-02-31','quantity'=>'2']]],'Точка');throw new RuntimeException('invalid expiry accepted');}catch(DomainException $ex){}
 expect(finance_error_type('Касса на конец: указано 100')==='cash','error category');
 expect(finance_error_type('Нет данных продаж для сверки.')==='no_sales','missing sales category');
+expect(finance_can_incassation(['role'=>'admin']),'director incassation');
+foreach(['manager','deputy','employee'] as $role)expect(!finance_can_incassation(['role'=>$role]),'private incassation');
+expect(finance_can_delete(['role'=>'manager']),'manager delete');expect(!finance_can_delete(['role'=>'employee']),'employee cannot delete');
 echo "PASS: shuffle, answer mapping, progress, feedback, completion, escaping, password verification.\n";

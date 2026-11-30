@@ -5,7 +5,7 @@ function news_enabled(PDO $db):bool{return news_ready($db)&&(string)q($db,"SELEC
 function news_save(PDO $db,array $u,string $action):void{
  finance_require_manager($u);if(!news_ready($db))throw new DomainException('Установите SQL новостей.');
  ops_tx($db,function()use($db,$u,$action){
- if($action==='news_settings'){q($db,"INSERT INTO v2_portal_settings(setting_key,setting_value) VALUES('news_enabled',?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[post_string('enabled')==='1'?'1':'0']);audit($db,(int)$u['id'],'news_settings');return;}
+ if($action==='news_settings'){require_admin($u);q($db,"INSERT INTO v2_portal_settings(setting_key,setting_value) VALUES('news_enabled',?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)",[post_string('enabled')==='1'?'1':'0']);audit($db,(int)$u['id'],'news_settings');return;}
  $id=(int)post_string('id');
  $old=$id?q($db,'SELECT * FROM v2_news WHERE id=? FOR UPDATE',[$id])->fetch():null;
  if($id&&!$old)throw new DomainException('Публикация не найдена.');
@@ -24,6 +24,6 @@ function news_save(PDO $db,array $u,string $action):void{
  });
 }
 function news_visible(PDO $db,array $u):array{
- if(!news_enabled($db))return [];
+ if(!news_enabled($db)||!personnel_block($db,$u,'news'))return [];
  return q($db,"SELECT * FROM v2_news WHERE active=1 AND audience IN ('all',?) AND (starts_on IS NULL OR starts_on<=?) AND (ends_on IS NULL OR ends_on>=?) ORDER BY pinned DESC,created_at DESC,id DESC LIMIT 50",[$u['role']==='employee'?'employee':'management',local_day(),local_day()])->fetchAll();
 }

@@ -17,7 +17,7 @@ const staffSearch=document.querySelector('[data-staff-search]');
 if(staffSearch){staffSearch.addEventListener('input',()=>{const term=staffSearch.value.trim().toLocaleLowerCase('ru');document.querySelectorAll('[data-staff-row]').forEach(row=>{row.hidden=!row.textContent.toLocaleLowerCase('ru').includes(term);});});}
 
 const reportForm=document.querySelector('[data-report-form]');
-if(reportForm){
+if(reportForm&&reportForm.querySelector('[data-cash-expected]')&&reportForm.querySelector('[data-cash-difference]')){
  const num=key=>Number(reportForm.elements.namedItem(key)?.value||0);
  const calc=()=>{
   const expected=num('cash_start')-num('purchase')-num('expense')+num('income')-num('encashment')+num('revenue')-num('cashless');

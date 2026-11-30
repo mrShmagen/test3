@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+function finance_can_incassation(array $u):bool{return $u['role']==='admin';}
+function finance_can_delete(array $u):bool{return in_array($u['role'],['admin','manager','deputy'],true);}
 function finance_manager(array $u):bool{return in_array($u['role'],['manager','deputy','admin'],true);}
 function finance_require_manager(array $u):void{if(!finance_manager($u)){http_response_code(403);exit('Доступ запрещён.');}}
 function finance_ready(PDO $db):bool{
@@ -38,11 +40,19 @@ function report_save(PDO $db,array $u):?array{
     $d=['store'=>(int)post_string('store'),'report_date'=>post_string('report_date'),'employee_id'=>$manager?(int)post_string('employee_id'):(int)$u['id']];
     if(!finance_allowed($stores,$d['store']))throw new DomainException('Нет доступа к этому магазину.');
     if(!finance_date($d['report_date'])||$d['report_date']>local_day()||(!$manager&&$d['report_date']!==local_day()))throw new DomainException('Продавцу доступен отчёт за сегодня; будущие даты запрещены.');
-    foreach(report_numbers() as $key=>$label)$d[$key]=finance_amount($key);
+    foreach(report_numbers() as $key=>$label){
+        if($key==='encashment'&&!finance_can_incassation($u))continue;
+        $d[$key]=finance_amount($key);
+    }
+    if(!finance_can_incassation($u)){
+        $existing=$id?report_read($db,$id):null;
+        if($id&&(!$existing||!report_can_edit($u,$existing,$stores)))throw new DomainException('Недостаточно прав для изменения отчёта.');
+        $d['encashment']=(int)($existing['encashment']??0);
+    }
     foreach(['purchase_comment','expense_comment'] as $key){$v=post_string($key);if(strlen($v)>16000||preg_match('//u',$v)!==1)throw new DomainException('Комментарий слишком длинный.');$d[$key]=$v;}
     $version=post_string('version');
     $hash=hash('sha256',json_encode([$id,$version,$d],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
-    $warnings=report_warnings($d);
+    $warnings=report_warnings($d);if(!finance_can_incassation($u))$warnings=array_values(array_filter($warnings,fn($w)=>!str_starts_with($w,'Касса на конец:')));
     $confirmed=is_string($_SESSION['report_confirm']??null)&&hash_equals($_SESSION['report_confirm'],$hash)&&post_string('confirm')==='1';
     if($warnings&&!$confirmed){$_SESSION['report_confirm']=$hash;return ['id'=>$id,'version'=>$version,'values'=>$d,'warnings'=>$warnings];}
     unset($_SESSION['report_confirm']);
@@ -53,6 +63,7 @@ function report_save(PDO $db,array $u):?array{
         $old=$id?q($db,'SELECT * FROM reportsnew WHERE id=? FOR UPDATE',[$id])->fetch():null;
         if($id&&(!$old||!report_can_edit($u,$old,$stores)))throw new DomainException('Недостаточно прав для изменения отчёта.');
         if($old&&$version!==report_version($old))throw new DomainException('Отчёт был изменён. Откройте его заново.');
+        if($old&&!finance_can_incassation($u))$d['encashment']=(int)$old['encashment'];
         if($old&&!$manager&&((int)$old['store']!==$d['store']||$old['report_date']!==$d['report_date']))throw new DomainException('Нельзя изменить магазин или дату отправленного отчёта.');
         $emp=q($db,'SELECT id,store,additional_store,additional_store_2,role,is_active FROM employees WHERE id=? FOR UPDATE',[$d['employee_id']])->fetch();
         if(!$emp||(!$emp['is_active']&&(!$old||(int)$old['employee_id']!==$d['employee_id'])))throw new DomainException('Сотрудник недоступен.');
@@ -73,13 +84,13 @@ function report_save(PDO $db,array $u):?array{
 }
 function report_version(array $r):string{$v=[];foreach(report_fields() as $key=>$label)$v[$key]=(string)($r[$key]??'');return hash('sha256',json_encode($v,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));}
 function report_delete(PDO $db,array $u):void{
-    require_admin($u);
+    if(!finance_can_delete($u)){http_response_code(403);exit('Доступ запрещён.');}
     if(post_string('confirm_delete')!=='1')throw new DomainException('Подтвердите удаление.');
     $id=(int)post_string('id');$db->beginTransaction();
     try{$r=q($db,'SELECT * FROM reportsnew WHERE id=? FOR UPDATE',[$id])->fetch();
         if(!$r||report_version($r)!==post_string('version'))throw new DomainException('Отчёт изменился или уже удалён.');
         audit($db,(int)$u['id'],'report_deleted',['report'=>$r]);
-        q($db,'DELETE FROM reportsnew WHERE id=?',[$id]);$db->commit();
+        q($db,'DELETE FROM incassation_checks WHERE report_id=?',[$id]);q($db,'DELETE FROM report_history WHERE report_id=?',[$id]);q($db,'DELETE FROM reportsnew WHERE id=?',[$id]);$db->commit();
     }catch(Throwable $ex){if($db->inTransaction())$db->rollBack();throw $ex;}
 }
 function finance_month():string{$m=is_string($_GET['month']??null)?$_GET['month']:date('Y-m');return preg_match('/\A[0-9]{4}-(0[1-9]|1[0-2])\z/',$m)&&finance_date($m.'-01')?$m:date('Y-m');}
@@ -100,7 +111,7 @@ function finance_errors(PDO $db,array $u,string $month,int $store=0):array{
     foreach($sales as $s)$map[$s['store_id'].'|'.$s['sale_date']]=$s;
     $last=[];$out=[];
     foreach($rows as $r){
-        $messages=report_warnings($r);$sid=$r['store'];$date=$r['report_date'];$p=$last[$sid]??null;
+        $messages=report_warnings($r);if(!finance_can_incassation($u))$messages=array_map(fn($w)=>str_starts_with($w,'Касса на конец:')?'Касса на конец: обнаружено расхождение.':$w,$messages);$sid=$r['store'];$date=$r['report_date'];$p=$last[$sid]??null;
         if($p){$gap=(int)(new DateTimeImmutable($p['report_date']))->diff(new DateTimeImmutable($date))->format('%r%a');if($gap===1&&(int)$p['cash_end']!==(int)$r['cash_start'])$messages[]='Касса на начало не совпадает с концом предыдущего дня ('.$p['cash_end'].' ₽).';if($gap>1)$messages[]='Пропущено дней между отчётами: '.($gap-1).'.';if($gap===0)$messages[]='Дублирующий отчёт за день.';}
         $s=$map[$sid.'|'.$date]??null;
         if(!$s)$messages[]='Нет данных продаж для сверки.';
@@ -109,7 +120,7 @@ function finance_errors(PDO $db,array $u,string $month,int $store=0):array{
     }return $out;
 }
 function finance_check(PDO $db,array $u):void{
-    finance_require_manager($u);$id=(int)post_string('id');$checked=post_string('checked');if(!in_array($checked,['0','1'],true))throw new DomainException('Некорректная отметка.');
+    require_admin($u);$id=(int)post_string('id');$checked=post_string('checked');if(!in_array($checked,['0','1'],true))throw new DomainException('Некорректная отметка.');
     $db->beginTransaction();try{
         $r=q($db,'SELECT * FROM reportsnew WHERE id=? FOR UPDATE',[$id])->fetch();
         if(!$r||(int)$r['encashment']<=0)throw new DomainException('Инкассация отсутствует.');

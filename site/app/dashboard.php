@@ -22,7 +22,7 @@ function dashboard_export(PDO $db,array $u):never{
  $month=finance_month();$store=(int)($_GET['store']??0);$rows=finance_rows($db,$u,$month,$store);
  $employee=(int)($_GET['employee_id']??0);if($employee)$rows=array_values(array_filter($rows,fn($r)=>(int)$r['employee_id']===$employee));
  header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="reports-'.$month.'.csv"');
- $out=fopen('php://output','wb');fwrite($out,"\xEF\xBB\xBF");$fields=report_fields();unset($fields['store'],$fields['report_date'],$fields['employee_id']);
+ $out=fopen('php://output','wb');fwrite($out,"\xEF\xBB\xBF");$fields=report_fields();unset($fields['store'],$fields['report_date'],$fields['employee_id']);if(!finance_can_incassation($u))unset($fields['encashment']);
  fputcsv($out,['Дата','Магазин','Сотрудник',...array_values($fields)],';','"','');
  foreach($rows as $r){$v=[$r['report_date'],$r['store_name'],$r['last_name'].' '.$r['first_name']];foreach($fields as $key=>$label)$v[]=$r[$key]??'';fputcsv($out,array_map('dashboard_csv_cell',$v),';','"','');}fclose($out);exit;
 }

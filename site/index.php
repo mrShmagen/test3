@@ -8,6 +8,7 @@ require_once __DIR__.'/app/dashboard.php';
 require_once __DIR__.'/app/profile.php';
 require_once __DIR__.'/app/ui.php';
 require_once __DIR__.'/app/news.php';
+require_once __DIR__.'/app/settings.php';
 $page=is_string($_GET['page']??null)?$_GET['page']:'home';
 $user=current_user($db);
 if(session_status()!==PHP_SESSION_ACTIVE){header('Location: index.php?expired=1',true,303);exit;}
@@ -22,6 +23,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!$user){header('Location: index.php?expired=1',true,303);exit;}
     if($action==='logout'){logout($db);redirect('login');}
     try{
+        if($action==='personnel_settings'){personnel_settings_save($db,$user);flash('Настройки сохранены.');redirect('settings');}
         if(in_array($action,['news_save','news_toggle','news_delete','news_settings'],true)){news_save($db,$user,$action);flash('Настройки сохранены.');redirect('news');}
         if(in_array($action,['photo_save','photo_remove'],true)){profile_photo_save($db,$user,$action==='photo_remove');flash('Фото обновлено.');redirect((int)post_string('id')===(int)$user['id']?'home':'staff');}
         if($action==='plan_save'){profile_plan_save($db,$user);flash('План сохранён.');header('Location: index.php?page=staff_stats&employee_id='.(int)post_string('id').'&month='.rawurlencode(post_string('month')),true,303);exit;}
@@ -49,12 +51,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         if($action==='staff_save'){staff_save($db,$user);flash('Сотрудник сохранён.');redirect('staff');}
         if($action==='staff_toggle'){staff_toggle($db,$user,(int)post_string('id'));flash('Статус сотрудника изменён.');redirect('staff');}
         if(in_array($action,['answer','next'],true)){
-            if($user['role']!=='employee'){http_response_code(403);exit('Доступ запрещён.');}
+            if($user['role']!=='employee'||!personnel_block($db,$user,'quiz')){http_response_code(403);exit('Доступ запрещён.');}
             $item=filter_var($_POST['item_id']??null,FILTER_VALIDATE_INT);$choice=filter_var($_POST['choice']??null,FILTER_VALIDATE_INT);
             quiz_action($db,(int)$user['id'],(int)$item,$action,$choice===false?null:$choice);redirect('quiz');
         }
         if($action==='save_question'||$action==='toggle_question'){
-            require_admin($user);$id=(int)post_string('id');
+            finance_require_manager($user);$id=(int)post_string('id');
             if($action==='save_question'){save_question($db,(int)$user['id'],$_POST,$id);flash('Вопрос сохранён.');}
             else{
                 $db->beginTransaction();
@@ -65,19 +67,20 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             redirect('questions');
         }
         http_response_code(400);exit('Неизвестная операция.');
-    }catch(DomainException $ex){flash($ex->getMessage(),'error');if(str_starts_with($action,'news_'))redirect('news');if(in_array($action,['photo_save','photo_remove','plan_save'],true))redirect(finance_manager($user)?'staff':'home');if(isset($ops[$action]))redirect($ops[$action]);if(str_starts_with($action,'report_'))redirect('reports');if($action==='finance_check')redirect('incassations');redirect(str_starts_with($action,'staff_')?'staff':(str_starts_with($action,'store_')?'stores':(in_array($action,['answer','next'],true)?'quiz':'questions')));}
+    }catch(DomainException $ex){flash($ex->getMessage(),'error');if($action==='personnel_settings')redirect('settings');if(str_starts_with($action,'news_'))redirect('news');if(in_array($action,['photo_save','photo_remove','plan_save'],true))redirect(finance_manager($user)?'staff':'home');if(isset($ops[$action]))redirect($ops[$action]);if(str_starts_with($action,'report_'))redirect('reports');if($action==='finance_check')redirect('incassations');redirect(str_starts_with($action,'staff_')?'staff':(str_starts_with($action,'store_')?'stores':(in_array($action,['answer','next'],true)?'quiz':'questions')));}
 }
 if($user&&$page==='export_reports')dashboard_export($db,$user);
 if(!$user)$page='login';elseif($page==='login')redirect();
-if($user&&in_array($page,['questions','training','stores'],true))require_admin($user);
+if($user&&in_array($page,['settings','incassations'],true))require_admin($user);
+if($user&&in_array($page,['questions','training'],true))finance_require_manager($user);
 if($user&&in_array($page,['staff','staff_stats'],true))require_management($user);
-if($user&&$page==='quiz'&&$user['role']!=='employee'){http_response_code(403);exit('Доступ запрещён.');}
-if(!in_array($page,['home','login','quiz','questions','training','staff','reports','analytics','report_errors','incassations','lateness','bonus','expiry','pet','staff_stats','news'],true))$page='home';
+if($user&&$page==='quiz'&&($user['role']!=='employee'||!personnel_block($db,$user,'quiz'))){http_response_code(403);exit('Доступ запрещён.');}
+if(!in_array($page,['home','login','quiz','questions','training','staff','reports','analytics','report_errors','incassations','lateness','bonus','expiry','pet','staff_stats','news','settings'],true))$page='home';
 if($user&&in_array($page,['analytics','report_errors','incassations','lateness','news'],true))finance_require_manager($user);
 $flash=take_flash();$photos=$user?profile_photo_ids($db):[];
-$nav=['home'=>'Дашборд'];if($user){$nav['reports']='Ежедневный отчёт';$nav['bonus']='Премия';$nav['expiry']='Сроки годности';$nav['pet']='Заказы ПЭТ';if(finance_manager($user)){$nav['news']='Новости и события';$nav['analytics']='Аналитика';$nav['lateness']='Опоздания';$nav['report_errors']='Ошибки отчётов';$nav['incassations']='Инкассации';}}if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='employee')$nav['quiz']='Утренний тест';if($user&&$user['role']==='admin'){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}
+$nav=['home'=>'Дашборд'];if($user){$nav['reports']='Ежедневный отчёт';$nav['bonus']='Премия';$nav['expiry']='Сроки годности';$nav['pet']='Заказы ПЭТ';if(finance_manager($user)){$nav['news']='Новости и события';$nav['analytics']='Аналитика';$nav['lateness']='Опоздания';$nav['report_errors']='Ошибки отчётов';if(finance_can_incassation($user))$nav['incassations']='Инкассации';}}if($user&&staff_rank($user['role'])>=2)$nav['staff']='Сотрудники';if($user&&$user['role']==='employee'&&personnel_block($db,$user,'quiz'))$nav['quiz']='Утренний тест';if($user&&finance_manager($user)){$nav['questions']='Банк вопросов';$nav['training']='Прохождение тестов';}if($user&&$user['role']==='admin')$nav['settings']='Настройки персонала';
 ?><!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><script src="assets/theme.js?v=1"></script><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=13"><script defer src="assets/site.js?v=12"></script></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><script src="assets/theme.js?v=1"></script><title>Пивляндия · <?=e($nav[$page]??'Вход')?></title><link rel="stylesheet" href="assets/site.css?v=13"><script defer src="assets/site.js?v=13"></script></head>
 <body <?php if($user):?>data-auth="1"<?php endif;?>>
 <?php if(!$user):?>
 <main class="login-layout"><div class="login-card panel"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="eyebrow">Внутренний портал</div><h1>Добро пожаловать</h1><p class="muted">Войдите под своей учётной записью.</p>
@@ -85,18 +88,19 @@ $nav=['home'=>'Дашборд'];if($user){$nav['reports']='Ежедневный 
 <?php if($flash):?><div class="notice <?=e($flash[1])?>" role="alert"><?=e($flash[0])?></div><?php endif;?>
 <form method="post" class="form-stack"><?=csrf_field()?><?=hidden('action','login')?><label>Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="username" required maxlength="30" placeholder="+7 (___) ___-__-__"></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="4096" placeholder="Ваш пароль"></label><button class="primary" type="submit">Войти</button></form></div><div class="login-aside"><span>ПИВЛЯНДИЯ / КОМАНДА</span><h2>Работаем<br>вместе.</h2><p>Единое рабочее пространство сотрудников сети.</p><div class="aside-line"></div></div></main>
 <?php else:?>
-<div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="sidebar-profile"><?=profile_avatar($user,$photos)?><strong><?=e($user['last_name'].' '.$user['first_name'])?></strong><small><?=e(role_title($user['role']).' · '.$user['store'])?></small></div><nav aria-label="Разделы"><?php $navGroups=['Рабочее пространство'=>['home','reports','analytics','incassations','report_errors'],'Магазины и команда'=>['staff','lateness','bonus','expiry','pet'],'Обучение'=>['quiz','questions','training'],'Администрирование'=>['news']];foreach($navGroups as $group=>$keys):if(!array_intersect($keys,array_keys($nav)))continue;?><div class="nav-group"><?=e($group)?></div><?php foreach($keys as $key):if(!isset($nav[$key]))continue;$name=$nav[$key];?><a href="index.php?page=<?=e($key)?>" <?=$key===$page?'aria-current="page"':''?>><?=ui_icon($key)?><span><?=e($name)?></span></a><?php endforeach;endforeach;?></nav><div class="sidebar-foot">Пивляндия · Рабочий портал<br><span>Тестовая версия V2</span></div></aside>
+<div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-mark">П</span><div>ПИВЛЯНДИЯ<small>Команда</small></div></div><div class="sidebar-profile"><?=profile_avatar($user,$photos)?><strong><?=e($user['last_name'].' '.$user['first_name'])?></strong><small><?=e(role_title($user['role']).' · '.$user['store'])?></small></div><nav aria-label="Разделы"><?php $navGroups=['Рабочее пространство'=>['home','reports','analytics','incassations','report_errors'],'Магазины и команда'=>['staff','lateness','bonus','expiry','pet'],'Обучение'=>['quiz','questions','training'],'Администрирование'=>['news','settings']];foreach($navGroups as $group=>$keys):if(!array_intersect($keys,array_keys($nav)))continue;?><div class="nav-group"><?=e($group)?></div><?php foreach($keys as $key):if(!isset($nav[$key]))continue;$name=$nav[$key];?><a href="index.php?page=<?=e($key)?>" <?=$key===$page?'aria-current="page"':''?>><?=ui_icon($key)?><span><?=e($name)?></span></a><?php endforeach;endforeach;?></nav><div class="sidebar-foot">Пивляндия · Рабочий портал<br><span>Версия 3.0</span></div></aside>
 <div class="workspace"><header class="topbar"><div><div class="eyebrow">Рабочее пространство</div><strong><?=e($nav[$page]??'Главная')?></strong></div><div class="account"><button type="button" class="theme-switch" data-theme-toggle aria-label="Переключить тему" title="Переключить тему"><span data-theme-symbol>☾</span></button><?=profile_avatar($user,$photos)?><span class="account-name"><?=e($user['first_name'].' '.$user['last_name'])?><small><?=e(role_title($user['role']))?></small></span><form method="post"><?=csrf_field()?><?=hidden('action','logout')?><button class="secondary small">Выйти</button></form></div></header>
-<?php $showNews=$page==='home'&&news_enabled($db);?><div class="workspace-body <?=$showNews?'has-news':''?>"><main class="content"><?php if($flash):?><div class="notice <?=e($flash[1])?>" role="status"><?=e($flash[0])?></div><?php endif;?>
+<?php $showNews=$page==='home'&&news_enabled($db)&&personnel_block($db,$user,'news');?><div class="workspace-body <?=$showNews?'has-news':''?>"><main class="content"><?php if($flash):?><div class="notice <?=e($flash[1])?>" role="status"><?=e($flash[0])?></div><?php endif;?>
 <?php if($page==='home'):require __DIR__."/app/views/dashboard.php";?>
 
-<?php if($user['role']==='employee'):$done=q($db,'SELECT completed_at FROM v2_quiz_attempts WHERE employee_id=? AND quiz_date=?',[$user['id'],local_day()])->fetch();?><section class="panel feature"><div><div class="eyebrow">Ежедневное обучение</div><h2><?=!empty($done['completed_at'])?'Сегодняшний тест пройден':'Пять минут для новых знаний'?></h2><p class="muted">Учимся на ответах, без штрафов и влияния на премию.</p></div><a class="primary" href="index.php?page=quiz"><?=!empty($done['completed_at'])?'Посмотреть результат':'Перейти к тесту'?></a></section><?php endif;?>
-<?php if($user['role']==='admin'):?><div class="cards"><a class="panel link-card" href="index.php?page=questions"><div class="eyebrow">Обучение</div><h2>Банк вопросов</h2><p>Добавление, редактирование и отключение вопросов.</p></a><a class="panel link-card" href="index.php?page=training"><div class="eyebrow">Обучение</div><h2>Прохождение тестов</h2><p>Контроль факта обучения сотрудников.</p></a></div><?php endif;?>
+<?php if($user['role']==='employee'&&personnel_block($db,$user,'quiz')):$done=q($db,'SELECT completed_at FROM v2_quiz_attempts WHERE employee_id=? AND quiz_date=?',[$user['id'],local_day()])->fetch();?><section class="panel feature"><div><div class="eyebrow">Ежедневное обучение</div><h2><?=!empty($done['completed_at'])?'Сегодняшний тест пройден':'Пять минут для новых знаний'?></h2><p class="muted">Учимся на ответах, без штрафов и влияния на премию.</p></div><a class="primary" href="index.php?page=quiz"><?=!empty($done['completed_at'])?'Посмотреть результат':'Перейти к тесту'?></a></section><?php endif;?>
+<?php if(finance_manager($user)):?><div class="cards"><a class="panel link-card" href="index.php?page=questions"><div class="eyebrow">Обучение</div><h2>Банк вопросов</h2><p>Добавление, редактирование и отключение вопросов.</p></a><a class="panel link-card" href="index.php?page=training"><div class="eyebrow">Обучение</div><h2>Прохождение тестов</h2><p>Контроль факта обучения сотрудников.</p></a></div><?php endif;?>
 
 <?php if(profile_table($db,'v2_staff_photos')):?><details class="panel"><summary class="photo-summary">Моё фото</summary><form method="post" enctype="multipart/form-data" class="form-stack"><?=csrf_field()?><?=hidden('action','photo_save')?><?=hidden('id',$user['id'])?><label>Выбрать фотографию<input type="file" name="photo" accept="image/jpeg,image/png" required></label><button class="primary">Загрузить фото</button></form><?php if(isset($photos[$user['id']])):?><form method="post" class="actions"><?=csrf_field()?><?=hidden('action','photo_remove')?><?=hidden('id',$user['id'])?><button class="secondary small" data-confirm="Удалить фотографию?">Удалить фото</button></form><?php endif;?></details><?php endif;?>
 <section class="panel"><h2>Рабочие разделы</h2><div class="module-grid"><?php foreach($nav as $key=>$name):if($key==='home')continue;?><a class="module" href="index.php?page=<?=e($key)?>"><?=e($name)?><small>Открыть раздел →</small></a><?php endforeach;?></div></section>
 <?php elseif(in_array($page,['lateness','bonus','expiry','pet'],true)):require __DIR__.'/app/views/operations.php';?>
 <?php elseif(in_array($page,['reports','analytics','report_errors','incassations'],true)):require __DIR__.'/app/views/finance.php';?>
+<?php elseif($page==='settings'):require __DIR__.'/app/views/settings.php';?>
 <?php elseif($page==='news'):require __DIR__.'/app/views/news_admin.php';?>
 <?php elseif($page==='staff_stats'):require __DIR__.'/app/views/dashboard.php';?>
 <?php elseif($page==='staff'):require __DIR__.'/app/views/staff.php';?>
